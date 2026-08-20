@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Codex — vault de projeto</title>
+<title>Codex — vault partilhado com JSON Bin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -233,13 +233,11 @@
     .item-title{font-size:21px;}
     #main{height:100dvh;}
 
-    /* touch has no :hover, so actions must stay visible */
     .tree-actions{display:flex !important;}
     .tree-row{padding:9px 8px;font-size:13.5px;}
     .tree-actions button{padding:6px;}
     .tree-actions .icon{width:15px;height:15px;}
 
-    /* prevent iOS auto-zoom on focus (needs >=16px) and give bigger tap area */
     input, textarea, select{font-size:16px;}
     .search-box input{font-size:16px;}
     .btn{padding:10px 14px;font-size:13px;}
@@ -268,7 +266,7 @@
       <div class="brand-seal">C</div>
       <div>
         <div class="brand-title">Codex</div>
-        <div class="brand-sub">vault partilhado do projeto</div>
+        <div class="brand-sub">vault partilhado (JSON Bin)</div>
       </div>
     </div>
     <div class="search-wrap">
@@ -320,6 +318,10 @@
 <div id="modalRoot"></div>
 
 <script>
+/* ============================= CONFIG JSON BIN ============================= */
+const API_KEY = '$2a$10$7ULRZuR0FkOlyr.3YHXFYe9kT7LHLS8TsDkslfukSVxv4tJZESeBO';
+const BIN_ID_KEY = 'codex_bin_id';
+
 /* ============================= ICONS ============================= */
 const ICONS = {
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
@@ -340,8 +342,8 @@ let vault = { books: [], items: [] };
 let username = null;
 let currentBookId = null;
 let currentItemId = null;
-let expanded = {};          // folderId -> bool
-let openItemSnapshot = null; // {id, updatedAt} for conflict detection
+let expanded = {};
+let openItemSnapshot = null;
 let editorDirty = false;
 let pollTimer = null;
 const COLORS = ['#c9a227','#5fb8b0','#b05252','#7c8fd1','#8a6fb3','#4f9d69','#d18a4a'];
@@ -370,12 +372,99 @@ function toast(msg, isErr){
 }
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; }
 
-/* ============================= STORAGE ============================= */
-async function loadUsername(){
-  try{
-    const r = await window.storage.get('username', false);
-    username = r ? r.value : null;
-  }catch(e){ username = null; }
+/* ============================= JSON BIN STORAGE ============================= */
+async function getBinId() {
+  return localStorage.getItem(BIN_ID_KEY);
+}
+async function setBinId(id) {
+  localStorage.setItem(BIN_ID_KEY, id);
+}
+
+async function loadVault(showToast) {
+  try {
+    let binId = await getBinId();
+    let data;
+    if (binId) {
+      const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
+        headers: { 'X-Master-Key': API_KEY }
+      });
+      if (!resp.ok) {
+        if (resp.status === 404) {
+          localStorage.removeItem(BIN_ID_KEY);
+          binId = null;
+        } else {
+          throw new Error(`Erro ${resp.status}: ${resp.statusText}`);
+        }
+      } else {
+        const json = await resp.json();
+        data = json.record;
+      }
+    }
+    if (!binId) {
+      data = seedVault();
+      const resp = await fetch('https://api.jsonbin.io/v3/b', {
+        method: 'POST',
+        headers: { 'X-Master-Key': API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!resp.ok) throw new Error('Falha ao criar bin');
+      const json = await resp.json();
+      binId = json.metadata.id;
+      await setBinId(binId);
+    }
+    vault = data;
+    document.getElementById('syncLabel').textContent = 'sincronizado agora mesmo';
+    renderShelf();
+    renderTree();
+    renderActivity();
+    checkOpenItemConflict();
+    if (showToast) toast('Vault atualizado.');
+  } catch (e) {
+    toast('Erro ao carregar vault: ' + e.message, true);
+    if (!vault.books || !vault.books.length) {
+      vault = seedVault();
+      renderShelf();
+      renderTree();
+    }
+  }
+}
+
+async function saveVault() {
+  try {
+    const binId = await getBinId();
+    if (!binId) throw new Error('Bin ID não encontrado');
+    const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
+      method: 'PUT',
+      headers: { 'X-Master-Key': API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(vault)
+    });
+    if (!resp.ok) throw new Error(`Erro ${resp.status}: ${resp.statusText}`);
+    document.getElementById('syncLabel').textContent = 'sincronizado agora mesmo';
+    return true;
+  } catch (e) {
+    toast('Falha ao guardar: ' + e.message, true);
+    return false;
+  }
+}
+
+function seedVault() {
+  const bookId = uid();
+  const folderId = uid();
+  const noteId = uid();
+  const ts = nowISO();
+  return {
+    books:[{id:bookId, title:'Bem-vindos', color:COLORS[0], createdAt:ts}],
+    items:[
+      {id:folderId, bookId, parentId:null, type:'folder', title:'Primeiros passos', order:0, updatedAt:ts, updatedBy:'Codex'},
+      {id:noteId, bookId, parentId:folderId, type:'note', title:'Como usar este vault', order:0, updatedAt:ts, updatedBy:'Codex',
+       content:'# Bem-vindos ao vosso codex\n\nEste é um espaço partilhado para o vosso jogo:\n\n- Cria **livros** para grandes áreas (ex: Lore, Mecânicas, Arte)\n- Dentro de cada livro, organiza **pastas** e **páginas**\n- Páginas podem ser notas, imagens, scripts ou ficheiros para download\n- Tudo o que um de vocês guardar aparece para o outro (atualiza a lista com o botão "atualizar")\n\nApaga esta página quando quiseres.'}
+    ]
+  };
+}
+
+/* ============================= USERNAME (localStorage) ============================= */
+function loadUsername(){
+  username = localStorage.getItem('username') || null;
   if(!username){ promptUsername(true); }
   else{ document.getElementById('userLabel').textContent = username; }
 }
@@ -395,73 +484,21 @@ function promptUsername(first){
     </div>`;
   setTimeout(()=>document.getElementById('unameInput').focus(), 30);
 }
-async function saveUsername(){
+function saveUsername(){
   const v = document.getElementById('unameInput').value.trim();
   if(!v){ toast('Escreve um nome.', true); return; }
   username = v.slice(0,24);
-  try{ await window.storage.set('username', username, false); }catch(e){}
+  localStorage.setItem('username', username);
   document.getElementById('userLabel').textContent = username;
   closeModal();
 }
 function openUsername(){ promptUsername(false); }
 
-async function loadVault(showToast){
-  try{
-    const r = await window.storage.get('vault-data', true);
-    vault = r ? JSON.parse(r.value) : seedVault();
-    if(!r) await saveVault();
-  }catch(e){
-    vault = seedVault();
-    await saveVault();
-  }
-  document.getElementById('syncLabel').textContent = 'sincronizado agora mesmo';
-  renderShelf();
-  renderTree();
-  renderActivity();
-  checkOpenItemConflict();
-  if(showToast) toast('Vault atualizado.');
-}
-async function saveVault(){
-  try{
-    const res = await window.storage.set('vault-data', JSON.stringify(vault), true);
-    if(!res) throw new Error('sem resultado');
-    document.getElementById('syncLabel').textContent = 'sincronizado agora mesmo';
-    return true;
-  }catch(e){
-    toast('Falha ao guardar — tenta novamente.', true);
-    return false;
-  }
-}
-function seedVault(){
-  const bookId = uid();
-  const folderId = uid();
-  const noteId = uid();
-  const ts = nowISO();
-  return {
-    books:[{id:bookId, title:'Bem-vindos', color:COLORS[0], createdAt:ts}],
-    items:[
-      {id:folderId, bookId, parentId:null, type:'folder', title:'Primeiros passos', order:0, updatedAt:ts, updatedBy:'Codex'},
-      {id:noteId, bookId, parentId:folderId, type:'note', title:'Como usar este vault', order:0, updatedAt:ts, updatedBy:'Codex',
-       content:'# Bem-vindos ao vosso codex\n\nEste é um espaço partilhado para o vosso jogo:\n\n- Cria **livros** para grandes áreas (ex: Lore, Mecânicas, Arte)\n- Dentro de cada livro, organiza **pastas** e **páginas**\n- Páginas podem ser notas, imagens, scripts ou ficheiros para download\n- Tudo o que um de vocês guardar aparece para o outro (atualiza a lista com o botão "atualizar")\n\nApaga esta página quando quiseres.'}
-    ]
-  };
-}
-
 /* ============================= SYNC / POLL ============================= */
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async ()=>{
-    try{
-      const r = await window.storage.get('vault-data', true);
-      if(!r) return;
-      const remote = JSON.parse(r.value);
-      vault = remote;
-      renderShelf();
-      renderTree();
-      renderActivity();
-      checkOpenItemConflict();
-      document.getElementById('syncLabel').textContent = 'sincronizado ' + relTime(nowISO());
-    }catch(e){ /* silent */ }
+    await loadVault(false);
   }, 7000);
 }
 async function manualSync(showToast){ await loadVault(showToast); }
@@ -471,7 +508,6 @@ function checkOpenItemConflict(){
   const item = vault.items.find(i=>i.id===currentItemId);
   if(!item) return;
   if(editorDirty && item.updatedAt !== openItemSnapshot.updatedAt){
-    document.getElementById('conflictBanner') && document.getElementById('conflictBanner').removeAttribute('style');
     const el = document.getElementById('conflictBanner');
     if(el) el.style.display='flex';
   }
