@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Codex — vault partilhado (JSON Bin)</title>
+<title>Codex — vault partilhado com tarefas e tags</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  /* ===== CSS original (mantido) ===== */
   :root{
     --bg:#0f111a;
     --bg-2:#151826;
@@ -24,6 +25,7 @@
     --danger-soft:#c1584f22;
     --radius:10px;
     --radius-sm:6px;
+    --tag-bg:#2a2f4a;
   }
   *{box-sizing:border-box;}
   html,body{height:100%;}
@@ -49,11 +51,9 @@
   ::-webkit-scrollbar-thumb{background:#2b3146;border-radius:6px;}
   ::-webkit-scrollbar-track{background:transparent;}
 
-  /* ---------- App shell ---------- */
   #app{display:flex;height:100vh;height:100dvh;overflow:hidden;}
   .icon{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
 
-  /* ---------- Sidebar ---------- */
   #sidebar{
     width:290px;min-width:290px;max-width:86vw;
     background:linear-gradient(180deg,var(--bg-2),#12151f);
@@ -96,10 +96,18 @@
     border:1px solid rgba(0,0,0,.2);
     letter-spacing:.02em;
     overflow:hidden;
+    position:relative;
   }
   .spine span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:88px;}
   .spine:hover{transform:translateY(-4px);}
   .spine.active{height:114px;transform:translateY(-6px);box-shadow:0 0 0 2px var(--accent), 0 4px 10px rgba(0,0,0,.4);}
+  .spine .del-book{
+    position:absolute;bottom:4px;left:50%;transform:translateX(-50%);
+    background:var(--danger);border:none;border-radius:10px;color:#fff;
+    font-size:9px;padding:1px 6px;opacity:0;transition:opacity .15s;
+    line-height:1.4;
+  }
+  .spine:hover .del-book{opacity:1;}
   .spine-add{
     width:34px;min-width:34px;height:90px;border-radius:5px;
     background:var(--panel);border:1px dashed var(--border);
@@ -136,7 +144,6 @@
   .activity{margin-top:8px;max-height:80px;overflow-y:auto;}
   .activity div{padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-  /* ---------- Main ---------- */
   #main{flex:1;display:flex;flex-direction:column;height:100%;min-width:0;}
   .topbar{
     display:flex;align-items:center;gap:12px;padding:12px 20px;
@@ -198,13 +205,20 @@
   .field-row > *{flex:1;min-width:140px;}
   .field-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);margin-bottom:5px;display:block;}
 
+  .tag-group{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px;}
+  .tag-badge{background:var(--tag-bg);color:var(--text-dim);padding:2px 10px;border-radius:12px;font-size:11px;display:inline-flex;align-items:center;gap:4px;}
+  .tag-badge .del-tag{background:none;border:none;color:var(--text-faint);padding:0 2px;font-size:13px;cursor:pointer;line-height:1;}
+  .tag-badge .del-tag:hover{color:var(--danger);}
+
+  .task-badge{background:var(--accent-soft);color:var(--accent);padding:2px 12px;border-radius:12px;font-size:11px;display:inline-block;margin-right:6px;}
+  .assigned-info{color:var(--text-faint);font-size:12px;margin:2px 0 8px;}
+
   img.preview-img{max-width:100%;border-radius:8px;border:1px solid var(--border);margin-top:8px;}
   .dropzone{border:1.5px dashed var(--border);border-radius:10px;padding:26px;text-align:center;color:var(--text-faint);font-size:12.5px;cursor:pointer;}
   .dropzone:hover{border-color:var(--accent);color:var(--accent);}
 
-  /* ---------- Modal ---------- */
   .overlay{position:fixed;inset:0;background:rgba(8,9,15,.6);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;}
-  .modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:380px;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.5);}
   .modal h3{margin:0 0 4px;font-size:17px;}
   .modal p.hint{color:var(--text-faint);font-size:12.5px;margin:0 0 16px;}
   .modal input, .modal select{width:100%;margin-bottom:10px;}
@@ -232,12 +246,10 @@
     .content{padding:18px 14px 50px;}
     .item-title{font-size:21px;}
     #main{height:100dvh;}
-
     .tree-actions{display:flex !important;}
     .tree-row{padding:9px 8px;font-size:13.5px;}
     .tree-actions button{padding:6px;}
     .tree-actions .icon{width:15px;height:15px;}
-
     input, textarea, select{font-size:16px;}
     .search-box input{font-size:16px;}
     .btn{padding:10px 14px;font-size:13px;}
@@ -248,12 +260,10 @@
     .userbadge{padding:6px 10px;}
     .topbar{padding:10px 14px;gap:8px;}
     .crumbs{font-size:11px;}
-
     .toolbar{gap:8px;}
     .toolbar .btn{flex:1;justify-content:center;}
     .toolbar .spacer{flex:0;width:0;}
     textarea.editor{min-height:260px;}
-
     .modal{max-width:92vw;}
   }
 </style>
@@ -266,7 +276,7 @@
       <div class="brand-seal">C</div>
       <div>
         <div class="brand-title">Codex</div>
-        <div class="brand-sub">vault partilhado (JSON Bin)</div>
+        <div class="brand-sub">vault partilhado · tarefas e tags</div>
       </div>
     </div>
     <div class="search-wrap">
@@ -320,10 +330,8 @@
 <script>
 /* ============================= CONFIG JSON BIN ============================= */
 const API_KEY = '$2a$10$7ULRZuR0FkOlyr.3YHXFYe9kT7LHLS8TsDkslfukSVxv4tJZESeBO';
-
-// ⚠️ IMPORTANTE: Cola aqui o teu BIN_ID (sem aspas, só a string).
-// Para obter: abre o Codex, carrega F12 > Console > localStorage.getItem('codex_bin_id')
-const FIXED_BIN_ID = '';   // Exemplo: '67890abcdef123456'
+// ⚠️ Substitui pelo teu BIN_ID (ou deixa vazio para criar um novo)
+const FIXED_BIN_ID = '';   // Ex: '67890abcdef123456'
 
 /* ============================= ICONS ============================= */
 const ICONS = {
@@ -336,7 +344,9 @@ const ICONS = {
   trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   chev:'<polyline points="9 18 15 12 9 6"/>',
   download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'
+  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  tag:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'
 };
 function icon(name, extra=''){ return `<svg class="icon ${extra}" viewBox="0 0 24 24">${ICONS[name]||''}</svg>`; }
 
@@ -376,14 +386,11 @@ function toast(msg, isErr){
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; }
 
 /* ============================= JSON BIN STORAGE ============================= */
-// Guarda o bin ID no localStorage apenas se NÃO estiver definido um ID fixo.
 async function getBinId() {
   return FIXED_BIN_ID || localStorage.getItem('codex_bin_id');
 }
 async function setBinId(id) {
-  if (!FIXED_BIN_ID) {
-    localStorage.setItem('codex_bin_id', id);
-  }
+  if (!FIXED_BIN_ID) localStorage.setItem('codex_bin_id', id);
 }
 
 async function loadVault(showToast) {
@@ -396,10 +403,9 @@ async function loadVault(showToast) {
       });
       if (!resp.ok) {
         if (resp.status === 404) {
-          // Se o bin fixo não existir, avisa e tenta criar um novo (apenas se não houver fixo)
           if (FIXED_BIN_ID) {
-            toast('⚠️ O BIN_ID fixo não existe! Verifica se o ID está correto.', true);
-            // Tenta criar um novo bin e mostra o ID para atualizar no código
+            toast('⚠️ O BIN_ID fixo não existe! Verifica o ID.', true);
+            // tenta criar novo e mostra ID
             data = seedVault();
             const createResp = await fetch('https://api.jsonbin.io/v3/b', {
               method: 'POST',
@@ -411,7 +417,6 @@ async function loadVault(showToast) {
             const newId = json.metadata.id;
             toast('✨ Novo bin criado! Substitui FIXED_BIN_ID por: ' + newId, true);
             binId = newId;
-            // Guardamos localmente para este utilizador conseguir continuar a trabalhar
             localStorage.setItem('codex_bin_id', binId);
           } else {
             localStorage.removeItem('codex_bin_id');
@@ -437,9 +442,9 @@ async function loadVault(showToast) {
       binId = json.metadata.id;
       if (!FIXED_BIN_ID) {
         await setBinId(binId);
-        toast('Bin criado e guardado localmente.', false);
+        toast('Bin criado e guardado localmente.');
       } else {
-        toast('⚠️ Novo bin criado! Atualiza o FIXED_BIN_ID no código para: ' + binId, true);
+        toast('⚠️ Novo bin criado! Atualiza o FIXED_BIN_ID para: ' + binId, true);
         localStorage.setItem('codex_bin_id', binId);
       }
     }
@@ -463,7 +468,7 @@ async function loadVault(showToast) {
 async function saveVault() {
   try {
     const binId = await getBinId();
-    if (!binId) throw new Error('Bin ID não encontrado. Tenta "atualizar" primeiro.');
+    if (!binId) throw new Error('Bin ID não encontrado.');
     const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
       method: 'PUT',
       headers: { 'X-Master-Key': API_KEY, 'Content-Type': 'application/json' },
@@ -486,14 +491,15 @@ function seedVault() {
   return {
     books:[{id:bookId, title:'Bem-vindos', color:COLORS[0], createdAt:ts}],
     items:[
-      {id:folderId, bookId, parentId:null, type:'folder', title:'Primeiros passos', order:0, updatedAt:ts, updatedBy:'Codex'},
+      {id:folderId, bookId, parentId:null, type:'folder', title:'Primeiros passos', order:0, updatedAt:ts, updatedBy:'Codex', tags:[], assignedTo:null, assignedBy:null},
       {id:noteId, bookId, parentId:folderId, type:'note', title:'Como usar este vault', order:0, updatedAt:ts, updatedBy:'Codex',
-       content:'# Bem-vindos ao vosso codex\n\nEste é um espaço partilhado para o vosso jogo:\n\n- Cria **livros** para grandes áreas (ex: Lore, Mecânicas, Arte)\n- Dentro de cada livro, organiza **pastas** e **páginas**\n- Páginas podem ser notas, imagens, scripts ou ficheiros para download\n- Tudo o que um de vocês guardar aparece para o outro (atualiza a lista com o botão "atualizar")\n\nApaga esta página quando quiseres.'}
+       content:'# Bem-vindos ao vosso codex\n\nEste é um espaço partilhado para o vosso jogo:\n\n- Cria **livros** para grandes áreas (ex: Lore, Mecânicas, Arte)\n- Dentro de cada livro, organiza **pastas** e **páginas**\n- Páginas podem ser notas, imagens, scripts ou ficheiros para download\n- Tudo o que um de vocês guardar aparece para o outro (atualiza a lista com o botão "atualizar")\n\nApaga esta página quando quiseres.',
+       tags:['exemplo','introdução'], assignedTo:null, assignedBy:null}
     ]
   };
 }
 
-/* ============================= USERNAME (localStorage) ============================= */
+/* ============================= USERNAME ============================= */
 function loadUsername(){
   username = localStorage.getItem('username') || null;
   if(!username){ promptUsername(true); }
@@ -505,7 +511,7 @@ function promptUsername(first){
     <div class="overlay">
       <div class="modal">
         <h3>Como te chamas?</h3>
-        <p class="hint">${first? 'Usado para marcar quem editou cada página. Só fica guardado na tua conta.' : 'Atualizar o teu nome.'}</p>
+        <p class="hint">${first? 'Usado para marcar quem editou e atribuiu tarefas.' : 'Atualizar o teu nome.'}</p>
         <input id="unameInput" placeholder="O teu nome" value="${escapeHtml(username||'')}" maxlength="24">
         <div class="modal-actions">
           ${first?'':'<button class="btn ghost" onclick="closeModal()">Cancelar</button>'}
@@ -525,15 +531,12 @@ function saveUsername(){
 }
 function openUsername(){ promptUsername(false); }
 
-/* ============================= SYNC / POLL ============================= */
+/* ============================= SYNC ============================= */
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(async ()=>{
-    await loadVault(false);
-  }, 7000);
+  pollTimer = setInterval(async ()=>{ await loadVault(false); }, 7000);
 }
 async function manualSync(showToast){ await loadVault(showToast); }
-
 function checkOpenItemConflict(){
   if(!currentItemId || !openItemSnapshot) return;
   const item = vault.items.find(i=>i.id===currentItemId);
@@ -544,12 +547,13 @@ function checkOpenItemConflict(){
   }
 }
 
-/* ============================= BOOKS ============================= */
+/* ============================= BOOKS (com apagar) ============================= */
 function renderShelf(){
   const shelf = document.getElementById('shelf');
   shelf.innerHTML = vault.books.map(b=>`
-    <div class="spine ${b.id===currentBookId?'active':''}" style="background:${b.color}" onclick="selectBook('${b.id}')" title="${escapeHtml(b.title)}">
-      <span>${escapeHtml(b.title)}</span>
+    <div class="spine ${b.id===currentBookId?'active':''}" style="background:${b.color}" title="${escapeHtml(b.title)}">
+      <span onclick="selectBook('${b.id}')">${escapeHtml(b.title)}</span>
+      <button class="del-book" onclick="event.stopPropagation();confirmDeleteBook('${b.id}')">✕</button>
     </div>`).join('') + `<div class="spine-add" onclick="openNewBook()">${icon('plus')}</div>`;
 }
 function selectBook(id){
@@ -593,6 +597,41 @@ async function createBook(){
   if(ok){ currentBookId = book.id; renderShelf(); renderTree(); toast('Livro criado.'); }
 }
 
+/* ---------- Apagar livro com confirmação dupla ---------- */
+function confirmDeleteBook(bookId){
+  const book = vault.books.find(b=>b.id===bookId);
+  if(!book) return;
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `
+    <div class="overlay">
+      <div class="modal">
+        <h3>Apagar livro “${escapeHtml(book.title)}”?</h3>
+        <p class="hint">Isto elimina o livro e <strong>todas as páginas</strong> que ele contém. Esta ação é permanente.</p>
+        <p style="color:var(--danger);font-size:13px;">Escreve <strong>APAGAR</strong> no campo abaixo para confirmar.</p>
+        <input id="confirmDeleteInput" placeholder="Escreve APAGAR" maxlength="10">
+        <div class="modal-actions">
+          <button class="btn ghost" onclick="closeModal()">Cancelar</button>
+          <button class="btn danger" style="background:var(--danger);color:#fff;" onclick="doDeleteBook('${bookId}')">Apagar definitivamente</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(()=>document.getElementById('confirmDeleteInput').focus(), 30);
+}
+async function doDeleteBook(bookId){
+  const input = document.getElementById('confirmDeleteInput');
+  if(input.value.trim() !== 'APAGAR'){
+    toast('Escreve "APAGAR" para confirmar.', true);
+    return;
+  }
+  // Remove o livro e todos os itens com esse bookId
+  vault.books = vault.books.filter(b=>b.id!==bookId);
+  vault.items = vault.items.filter(i=>i.bookId!==bookId);
+  closeModal();
+  if(currentBookId === bookId){ currentBookId = null; currentItemId = null; showWelcome(); }
+  const ok = await saveVault();
+  if(ok){ renderShelf(); renderTree(); toast('Livro apagado.'); }
+}
+
 /* ============================= TREE ============================= */
 function itemsOf(bookId, parentId){
   return vault.items.filter(i=>i.bookId===bookId && i.parentId===parentId).sort((a,b)=>(a.order||0)-(b.order||0));
@@ -630,7 +669,7 @@ function renderNodes(nodes){
             <div class="tree-actions">
               <button onclick="event.stopPropagation();openNewItem('${n.id}',null)" title="Nova página aqui">${icon('plus')}</button>
               <button onclick="event.stopPropagation();renameItem('${n.id}')" title="Renomear">${icon('note')}</button>
-              <button onclick="event.stopPropagation();confirmDelete('${n.id}')" title="Apagar">${icon('trash')}</button>
+              <button onclick="event.stopPropagation();confirmDeleteItem('${n.id}')" title="Apagar">${icon('trash')}</button>
             </div>
           </div>
           ${open?`<div class="tree-children">${children.length?renderNodes(children):'<div class="tree-empty" style="padding:6px 10px;">vazio</div>'}</div>`:''}
@@ -641,7 +680,7 @@ function renderNodes(nodes){
         ${icon(n.type)}
         <span class="ttl">${escapeHtml(n.title)}</span>
         <div class="tree-actions">
-          <button onclick="event.stopPropagation();confirmDelete('${n.id}')" title="Apagar">${icon('trash')}</button>
+          <button onclick="event.stopPropagation();confirmDeleteItem('${n.id}')" title="Apagar">${icon('trash')}</button>
         </div>
       </div>`;
   }).join('');
@@ -695,7 +734,10 @@ async function addItemToVault(type, parentId, title){
   const item = {
     id:uid(), bookId:currentBookId, parentId, type, title:title.slice(0,60),
     order: siblings.length, updatedAt: nowISO(), updatedBy: username||'?',
-    content: defaultContent(type)
+    content: defaultContent(type),
+    tags: [],
+    assignedTo: null,
+    assignedBy: null
   };
   vault.items.push(item);
   if(parentId) expanded[parentId] = true;
@@ -736,23 +778,34 @@ async function doRename(id){
   const ok = await saveVault();
   if(ok){ renderTree(); if(id===currentItemId){ document.getElementById('mainTitle') && (document.getElementById('mainTitle').value = item.title); renderCrumbs(item);} }
 }
-function confirmDelete(id){
+
+/* ---------- Apagar item/pasta com confirmação dupla ---------- */
+function confirmDeleteItem(id){
   const item = vault.items.find(i=>i.id===id);
+  if(!item) return;
   const isFolder = item.type==='folder';
   const root = document.getElementById('modalRoot');
   root.innerHTML = `
     <div class="overlay">
       <div class="modal">
-        <h3>Apagar "${escapeHtml(item.title)}"?</h3>
-        <p class="hint">${isFolder? 'Isto apaga também tudo o que está dentro da pasta. ' : ''}Esta ação não pode ser desfeita — mas podes sempre restaurar a partir de um backup exportado.</p>
+        <h3>Apagar “${escapeHtml(item.title)}”?</h3>
+        <p class="hint">${isFolder? 'Isto apaga também tudo o que está dentro da pasta. ' : ''}Esta ação é permanente.</p>
+        <p style="color:var(--danger);font-size:13px;">Escreve <strong>APAGAR</strong> no campo abaixo para confirmar.</p>
+        <input id="confirmDeleteInput" placeholder="Escreve APAGAR" maxlength="10">
         <div class="modal-actions">
           <button class="btn ghost" onclick="closeModal()">Cancelar</button>
-          <button class="btn danger" style="background:var(--danger);color:#fff;" onclick="doDelete('${id}')">Apagar</button>
+          <button class="btn danger" style="background:var(--danger);color:#fff;" onclick="doDeleteItem('${id}')">Apagar definitivamente</button>
         </div>
       </div>
     </div>`;
+  setTimeout(()=>document.getElementById('confirmDeleteInput').focus(), 30);
 }
-async function doDelete(id){
+async function doDeleteItem(id){
+  const input = document.getElementById('confirmDeleteInput');
+  if(input.value.trim() !== 'APAGAR'){
+    toast('Escreve "APAGAR" para confirmar.', true);
+    return;
+  }
   const toRemove = new Set([id]);
   let changed = true;
   while(changed){
@@ -766,7 +819,7 @@ async function doDelete(id){
   if(ok){ renderTree(); toast('Apagado.'); }
 }
 
-/* ============================= ITEM VIEW / EDIT ============================= */
+/* ============================= ITEM VIEW (com tags e tarefas) ============================= */
 function showWelcome(){
   document.getElementById('crumbs').textContent = 'Seleciona ou cria um livro para começar';
   document.getElementById('contentInner').innerHTML = `
@@ -816,6 +869,25 @@ function renderItemPanel(item){
       <button onclick="reloadCurrentItem()">Recarregar</button>
     </div>`;
 
+  // Tags
+  const tagsHtml = (item.tags && item.tags.length)
+    ? `<div class="tag-group">${item.tags.map(t => `<span class="tag-badge">${escapeHtml(t)}<button class="del-tag" onclick="removeTag('${item.id}','${escapeHtml(t)}')">×</button></span>`).join('')}
+        <span class="tag-badge" style="background:transparent;border:1px dashed var(--border);padding:0 6px;cursor:pointer;" onclick="addTag('${item.id}')">+</span>
+       </div>`
+    : `<div class="tag-group"><span class="tag-badge" style="background:transparent;border:1px dashed var(--border);padding:0 6px;cursor:pointer;" onclick="addTag('${item.id}')">+ adicionar etiqueta</span></div>`;
+
+  // Tarefa
+  const taskInfo = (item.assignedTo)
+    ? `<div class="assigned-info"><span class="task-badge">📋 Tarefa</span> atribuída a <b>${escapeHtml(item.assignedTo)}</b> por <b>${escapeHtml(item.assignedBy||'?')}</b></div>`
+    : `<div class="assigned-info" style="color:var(--text-faint);">Sem tarefa atribuída.</div>`;
+
+  const taskActions = `
+    <div class="toolbar" style="margin-top:6px;">
+      <input id="assignInput" placeholder="Atribuir a…" value="${escapeHtml(item.assignedTo||'')}" style="flex:1;min-width:100px;">
+      <button class="btn primary" onclick="assignTask('${item.id}')">${icon('user')} Atribuir</button>
+      ${item.assignedTo ? `<button class="btn ghost" onclick="clearAssignment('${item.id}')">Remover</button>` : ''}
+    </div>`;
+
   let body = '';
   if(item.type==='note'){
     body = `
@@ -824,7 +896,7 @@ function renderItemPanel(item){
         <span class="spacer"></span>
         <button class="btn primary" onclick="saveCurrentItem()">Guardar</button>
       </div>
-      <textarea class="editor note" id="noteEditor" oninput="markDirty()" placeholder="Escreve em markdown — # títulos, **negrito**, - listas, [links](url)...">${escapeHtml(item.content||'')}</textarea>
+      <textarea class="editor note" id="noteEditor" oninput="markDirty()" placeholder="Escreve em markdown…">${escapeHtml(item.content||'')}</textarea>
       <div class="preview" id="notePreview" style="display:none;"></div>`;
   } else if(item.type==='image'){
     const c = item.content||{};
@@ -836,7 +908,7 @@ function renderItemPanel(item){
         </div>
       </div>
       <div class="dropzone" onclick="document.getElementById('imgFile').click()">
-        ${icon('image')} <div style="margin-top:6px;">ou carrega uma imagem pequena (fica embutida, até ~1.5MB)</div>
+        ${icon('image')} <div style="margin-top:6px;">ou carrega uma imagem pequena (até ~1.5MB)</div>
         <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="handleImageFile(this)">
       </div>
       <div>
@@ -893,9 +965,72 @@ function renderItemPanel(item){
     </div>
     <span class="type-badge">${icon(item.type)} ${TYPE_LABEL[item.type]}</span>
     ${meta}
+    ${tagsHtml}
+    ${taskInfo}
+    ${taskActions}
     ${body}
   `;
 }
+
+/* ---------- Tags ---------- */
+async function addTag(itemId){
+  const item = vault.items.find(i=>i.id===itemId);
+  if(!item) return;
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `
+    <div class="overlay">
+      <div class="modal">
+        <h3>Adicionar etiqueta</h3>
+        <input id="newTagInput" placeholder="Nome da etiqueta" maxlength="20">
+        <div class="modal-actions">
+          <button class="btn ghost" onclick="closeModal()">Cancelar</button>
+          <button class="btn primary" onclick="doAddTag('${itemId}')">Adicionar</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(()=>document.getElementById('newTagInput').focus(),30);
+}
+async function doAddTag(itemId){
+  const input = document.getElementById('newTagInput');
+  const tag = input.value.trim();
+  if(!tag){ toast('Escreve uma etiqueta.', true); return; }
+  const item = vault.items.find(i=>i.id===itemId);
+  if(!item) return;
+  if(!item.tags) item.tags = [];
+  if(item.tags.includes(tag)){ toast('Etiqueta já existe.', true); return; }
+  item.tags.push(tag);
+  closeModal();
+  const ok = await saveVault();
+  if(ok){ renderItemPanel(item); toast('Etiqueta adicionada.'); }
+}
+async function removeTag(itemId, tag){
+  const item = vault.items.find(i=>i.id===itemId);
+  if(!item) return;
+  item.tags = (item.tags||[]).filter(t=>t!==tag);
+  const ok = await saveVault();
+  if(ok){ renderItemPanel(item); toast('Etiqueta removida.'); }
+}
+
+/* ---------- Tarefas ---------- */
+async function assignTask(itemId){
+  const item = vault.items.find(i=>i.id===itemId);
+  if(!item) return;
+  const assignTo = document.getElementById('assignInput').value.trim();
+  if(!assignTo){ toast('Indica o nome da pessoa.', true); return; }
+  item.assignedTo = assignTo;
+  item.assignedBy = username || '?';
+  const ok = await saveVault();
+  if(ok){ renderItemPanel(item); toast('Tarefa atribuída.'); }
+}
+async function clearAssignment(itemId){
+  const item = vault.items.find(i=>i.id===itemId);
+  if(!item) return;
+  item.assignedTo = null;
+  item.assignedBy = null;
+  const ok = await saveVault();
+  if(ok){ renderItemPanel(item); toast('Tarefa removida.'); }
+}
+
 function toggleNotePreview(){
   const ta = document.getElementById('noteEditor');
   const pv = document.getElementById('notePreview');
@@ -1018,7 +1153,7 @@ function renderActivity(){
     recent.map(i=>`<div>${escapeHtml(i.updatedBy||'?')} · ${escapeHtml(i.title)} · ${relTime(i.updatedAt)}</div>`).join('');
 }
 
-/* ============================= SEARCH ============================= */
+/* ============================= SEARCH (inclui tags) ============================= */
 function onSearch(q){
   const box = document.getElementById('searchResults');
   const normal = document.getElementById('normalView');
@@ -1027,7 +1162,7 @@ function onSearch(q){
   normal.style.display='none'; box.style.display='block';
   const results = vault.items.filter(i=>{
     if(i.type==='folder') return i.title.toLowerCase().includes(q);
-    const text = (i.title + ' ' + JSON.stringify(i.content||'')).toLowerCase();
+    const text = (i.title + ' ' + JSON.stringify(i.content||'') + ' ' + (i.tags||[]).join(' ')).toLowerCase();
     return text.includes(q);
   }).slice(0,25);
   if(!results.length){ box.innerHTML = '<div class="tree-empty">Sem resultados.</div>'; return; }
