@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Codex — vault partilhado com JSON Bin</title>
+<title>Codex — vault partilhado (JSON Bin)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -320,7 +320,10 @@
 <script>
 /* ============================= CONFIG JSON BIN ============================= */
 const API_KEY = '$2a$10$7ULRZuR0FkOlyr.3YHXFYe9kT7LHLS8TsDkslfukSVxv4tJZESeBO';
-const BIN_ID_KEY = 'codex_bin_id';
+
+// ⚠️ IMPORTANTE: Cola aqui o teu BIN_ID (sem aspas, só a string).
+// Para obter: abre o Codex, carrega F12 > Console > localStorage.getItem('codex_bin_id')
+const FIXED_BIN_ID = '';   // Exemplo: '67890abcdef123456'
 
 /* ============================= ICONS ============================= */
 const ICONS = {
@@ -373,11 +376,14 @@ function toast(msg, isErr){
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; }
 
 /* ============================= JSON BIN STORAGE ============================= */
+// Guarda o bin ID no localStorage apenas se NÃO estiver definido um ID fixo.
 async function getBinId() {
-  return localStorage.getItem(BIN_ID_KEY);
+  return FIXED_BIN_ID || localStorage.getItem('codex_bin_id');
 }
 async function setBinId(id) {
-  localStorage.setItem(BIN_ID_KEY, id);
+  if (!FIXED_BIN_ID) {
+    localStorage.setItem('codex_bin_id', id);
+  }
 }
 
 async function loadVault(showToast) {
@@ -390,8 +396,27 @@ async function loadVault(showToast) {
       });
       if (!resp.ok) {
         if (resp.status === 404) {
-          localStorage.removeItem(BIN_ID_KEY);
-          binId = null;
+          // Se o bin fixo não existir, avisa e tenta criar um novo (apenas se não houver fixo)
+          if (FIXED_BIN_ID) {
+            toast('⚠️ O BIN_ID fixo não existe! Verifica se o ID está correto.', true);
+            // Tenta criar um novo bin e mostra o ID para atualizar no código
+            data = seedVault();
+            const createResp = await fetch('https://api.jsonbin.io/v3/b', {
+              method: 'POST',
+              headers: { 'X-Master-Key': API_KEY, 'Content-Type': 'application/json' },
+              body: JSON.stringify(data)
+            });
+            if (!createResp.ok) throw new Error('Falha ao criar bin');
+            const json = await createResp.json();
+            const newId = json.metadata.id;
+            toast('✨ Novo bin criado! Substitui FIXED_BIN_ID por: ' + newId, true);
+            binId = newId;
+            // Guardamos localmente para este utilizador conseguir continuar a trabalhar
+            localStorage.setItem('codex_bin_id', binId);
+          } else {
+            localStorage.removeItem('codex_bin_id');
+            binId = null;
+          }
         } else {
           throw new Error(`Erro ${resp.status}: ${resp.statusText}`);
         }
@@ -410,7 +435,13 @@ async function loadVault(showToast) {
       if (!resp.ok) throw new Error('Falha ao criar bin');
       const json = await resp.json();
       binId = json.metadata.id;
-      await setBinId(binId);
+      if (!FIXED_BIN_ID) {
+        await setBinId(binId);
+        toast('Bin criado e guardado localmente.', false);
+      } else {
+        toast('⚠️ Novo bin criado! Atualiza o FIXED_BIN_ID no código para: ' + binId, true);
+        localStorage.setItem('codex_bin_id', binId);
+      }
     }
     vault = data;
     document.getElementById('syncLabel').textContent = 'sincronizado agora mesmo';
@@ -432,7 +463,7 @@ async function loadVault(showToast) {
 async function saveVault() {
   try {
     const binId = await getBinId();
-    if (!binId) throw new Error('Bin ID não encontrado');
+    if (!binId) throw new Error('Bin ID não encontrado. Tenta "atualizar" primeiro.');
     const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
       method: 'PUT',
       headers: { 'X-Master-Key': API_KEY, 'Content-Type': 'application/json' },
